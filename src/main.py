@@ -22,14 +22,20 @@ while running:
   for event in pygame.event.get():
     if event.type == pygame.QUIT:
       running = False
-
+      pygame.quit()
+      exit()
  
-
+    if event.type == pygame.KEYDOWN:
+      if event.key == pygame.K_UP:
+        player.y -= 5
+      if event.key == pygame.K_DOWN:
+        player.y += 5
+      
 
   draw()
 
   pygame.display.update()
   clock.tick(60) #60 fps
 
-pygame.quit()
+
 
