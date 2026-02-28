@@ -9,6 +9,8 @@ box_1 = pygame.Rect(200, 200, 140, 32)
 
 color = int(1834)
 
+clock = pygame.time.Clock() #used for game loop
+
 running = True
 while running:
   for event in pygame.event.get():
@@ -20,6 +22,7 @@ while running:
   pygame.draw.rect(screen, color, box_1)
 
   pygame.display.update()
+  clock.tick(60) #60 fps
 
 
 pygame.quit()
