@@ -5,11 +5,17 @@ pygame.init()
 screen = pygame.display.set_mode((400, 300))
 pygame.display.set_caption("Box Dungeon")
 
-box_1 = pygame.Rect(200, 200, 140, 32)
-
 color = int(1834)
 
 clock = pygame.time.Clock() #used for game loop
+
+player = pygame.Rect(200, 200, 140, 32)
+
+
+def draw():
+ screen.fill("grey")
+ pygame.draw.rect(screen, "blue", player)
+
 
 running = True
 while running:
@@ -17,13 +23,13 @@ while running:
     if event.type == pygame.QUIT:
       running = False
 
-  screen.fill((255,255,255))
+ 
 
-  pygame.draw.rect(screen, color, box_1)
+
+  draw()
 
   pygame.display.update()
   clock.tick(60) #60 fps
-
 
 pygame.quit()
 
