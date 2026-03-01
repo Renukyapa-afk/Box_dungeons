@@ -85,6 +85,51 @@ for z in range(200):
                 pos[j][1] -= dy/dist * push
 
 
+center_x = sum(pos[i][0] for i in graph.nodes()) / number_of_nodes
+center_y = sum(pos[i][1] for i in graph.nodes()) / number_of_nodes
+
+spawn_node = min(
+    graph.nodes(),
+    key=lambda i: math.hypot(pos[i][0]-center_x, pos[i][1]-center_y)
+)
+graph.nodes[spawn_node]["type"] = "spawn"
+
+
+dist_from_spawn = dict(nx.shortest_path_length(graph, source=spawn_node))
+
+
+for node, d in dist_from_spawn.items():
+    if node == spawn_node:
+        graph.nodes[node]["level"] = 0
+    elif d <= 2:
+        graph.nodes[node]["level"] = 1
+    elif d <= 5:
+        graph.nodes[node]["level"] = 2
+    else:
+        graph.nodes[node]["level"] = 3
+
+
+boss_node = max(dist_from_spawn, key=lambda n: dist_from_spawn[n])
+graph.nodes[boss_node]["type"] = "boss"
+
+colors = []
+for node in graph.nodes():
+    if graph.nodes[node].get("type") == "spawn":
+        colors.append("blue")
+    elif graph.nodes[node].get("type") == "boss":
+        colors.append("red")
+    else:
+        lvl = graph.nodes[node].get("level", 1)
+        colors.append(["lightgreen","yellow","orange","purple"][min(lvl-1,3)])
+
+
+
+
+
+
+
+
+
 
 nx.draw(graph, pos, with_labels=True, node_size=1600, node_color= "lightgreen")
 plt.show()
