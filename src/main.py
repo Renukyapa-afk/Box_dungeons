@@ -11,6 +11,9 @@ clock = pygame.time.Clock() #used for game loop
 
 player = pygame.Rect(200, 200, 140, 32)
 
+#images
+character_image = pygame.image.load("images\")
+
 
 def draw():
  screen.fill("grey")
@@ -34,6 +37,7 @@ while running:
         player.x += 5
       if event.key in (pygame.K_LEFT, pygame.K_a):
         player.x -= 5'''
+    
   keys = pygame.key.get_pressed()
   if keys[pygame.K_UP] or keys[pygame.K_w]:
      player.y -= 5   
@@ -43,6 +47,8 @@ while running:
      player.x += 5 
   if keys[pygame.K_LEFT] or keys[pygame.K_a]:
      player.x -= 5
+
+
   draw()
 
   pygame.display.update()
