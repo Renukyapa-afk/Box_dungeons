@@ -1,22 +1,111 @@
 import networkx as nx
 import matplotlib.pyplot as plt
+import random
+import numpy as np
+import math
 
 graph = nx.Graph()
 
 
 number_of_nodes = int(input("enter the number of nodes that you want: "))
 seed_used = int(input("what seed do you want: "))
-graph.add_nodes_from(range(number_of_nodes))
-print(graph.nodes)
-pos = nx.spring_layout(graph, k=.5, iterations= 50, seed = seed_used)  # spreads nodes out and then k pull them in larger k more spread out
 
-nx.draw(graph, pos, with_labels=True, node_size=1600)
+graph.add_nodes_from(range(number_of_nodes))
+random.seed(seed_used)
+max_connection_distance = 0.4
+probability = 0.8
+
+
+pos = nx.spring_layout(graph, k=8, iterations= 250, seed = seed_used)  # spreads nodes out and then k pull them in larger k more spread out
+
+
+for i in range(number_of_nodes):
+    for j in range(i + 1, number_of_nodes):
+        dx = pos[i][0] - pos[j][0]
+        dy = pos[i][1] - pos[j][1]
+        dist = np.sqrt(dx*dx + dy*dy)
+
+        if dist <= max_connection_distance:
+            if random.random() < probability:
+                graph.add_edge(i, j)
+
+for i in range(number_of_nodes):
+    if graph.degree(i) == 0:
+        # find nearest node
+        nearest = min(
+            (j for j in range(number_of_nodes) if j != i),
+            key=lambda j: math.hypot(
+                pos[i][0] - pos[j][0],
+                pos[i][1] - pos[j][1]
+            )
+        )
+        graph.add_edge(i, nearest)
+
+
+components = list(nx.connected_components(graph))
+
+while len(components) > 1:
+    comp_a = components[0]
+    comp_b = components[1]
+
+    # find closest pair of nodes between the two components
+    min_dist = float("inf")
+    best_pair = None
+
+    for u in comp_a:
+        for v in comp_b:
+            dx = pos[u][0] - pos[v][0]
+            dy = pos[u][1] - pos[v][1]
+            dist = math.hypot(dx, dy)
+
+            if dist < min_dist:
+                min_dist = dist
+                best_pair = (u, v)
+
+    # connect the two components
+    graph.add_edge(*best_pair)
+
+    # recompute components
+    components = list(nx.connected_components(graph))
+
+
+radius = 1
+for z in range(200):
+      for i in range(number_of_nodes):
+        for j in range(i+1, number_of_nodes):
+            dx = pos[i][0] - pos[j][0]
+            dy = pos[i][1] - pos[j][1]
+            dist = np.sqrt(dx*dx + dy*dy)
+            if dist < radius and dist != 0:
+                # push nodes apart
+                push = (radius - dist)/2
+                pos[i][0] += dx/dist * push
+                pos[i][1] += dy/dist * push
+                pos[j][0] -= dx/dist * push
+                pos[j][1] -= dy/dist * push
+
+
+
+nx.draw(graph, pos, with_labels=True, node_size=1600, node_color= "lightgreen")
 plt.show()
 
 
 
 
 
+
+
+
+#for i in range(number_of_nodes - 1):
+#    graph.add_edge(nodes[i], nodes[i+1])
+
+
+#for i in range(number_of_nodes):
+#    for j in range(i+1, number_of_nodes):
+#        if random.random() < probability:
+#            graph.add_edge(i, j)
+
+#graph = nx.random_labeled_tree(number_of_nodes, seed=seed_used)  # always planar
 
 
 
