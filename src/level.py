@@ -83,7 +83,7 @@ for z in range(200):
                 pos[i][1] += dy/dist * push
                 pos[j][0] -= dx/dist * push
                 pos[j][1] -= dy/dist * push
-
+3
 
 
 nx.draw(graph, pos, with_labels=True, node_size=1600, node_color= "lightgreen")
