@@ -1,94 +1,77 @@
+# src/main.py
 import pygame
+import os
+from src.level import generate_level
+from src.dungeon import Dungeon
+from src.player import Player
 
 pygame.init()
 
-import os
-
+# -------------------
+# Game window
+# -------------------
 GAME_WIDTH = 400
 GAME_HEIGHT = 300
-
-
 screen = pygame.display.set_mode((GAME_WIDTH, GAME_HEIGHT))
 pygame.display.set_caption("Box Dungeon")
+clock = pygame.time.Clock()
 
-color = int(1834)
-
-clock = pygame.time.Clock() #used for game loop
-
-
-
-PLAYER_X = GAME_WIDTH/2
-PLAYER_Y = GAME_HEIGHT/2
-PLAYER_WIDTH = 70
-PLAYER_HEIGHT = 75
 PLAYER_DISTANCE = 5
 
-
-
-
-#images
+# -------------------
+# Images
+# -------------------
 background_image = pygame.image.load(os.path.join("images", "Cave_background.png"))
+PLAYER_WIDTH, PLAYER_HEIGHT = 70, 75
 player_image = pygame.image.load(os.path.join("images","Box.png"))
 player_image = pygame.transform.scale(player_image, (PLAYER_WIDTH, PLAYER_HEIGHT))
+PLAYER_X, PLAYER_Y = GAME_WIDTH / 2, GAME_HEIGHT / 2
 
-class Player(pygame.Rect):
-  def __init__(self):
-     pygame.Rect.__init__(self, PLAYER_X, PLAYER_Y, PLAYER_WIDTH, PLAYER_HEIGHT)
-     self.image = player_image
+# -------------------
+# Player class
+# -------------------
+player = Player(PLAYER_X, PLAYER_Y, PLAYER_WIDTH, PLAYER_HEIGHT, player_image)
 
-player = Player()
-
-
-def draw():
- screen.fill("grey")
- screen.blit(background_image, (0,0))
- screen.blit(player.image, player)
-
-running = True
-while running:
-  for event in pygame.event.get():
-    if event.type == pygame.QUIT:
-      running = False
-      pygame.quit()
-      exit()
- 
-    '''if event.type == pygame.KEYDOWN:
-      if event.key in (pygame.K_UP, pygame.K_w):
-        player.y -= 5
-      if event.key in (pygame.K_DOWN, pygame.K_s):
-        player.y += 5
-      if event.key in (pygame.K_RIGHT, pygame.K_d):
-        player.x += 5
-      if event.key in (pygame.K_LEFT, pygame.K_a):
-        player.x -= 5'''
-    
-  keys = pygame.key.get_pressed()
-  if (keys[pygame.K_UP] or keys[pygame.K_w]) and player.y - PLAYER_DISTANCE >= 0:
-     player.y -= PLAYER_DISTANCE   
-  if (keys[pygame.K_DOWN] or keys[pygame.K_s]) and player.y + player.height - 20 + PLAYER_DISTANCE <= 300:
-     player.y += PLAYER_DISTANCE
-  if (keys[pygame.K_RIGHT] or keys[pygame.K_d]) and player.x + PLAYER_DISTANCE + PLAYER_WIDTH <= 400:
-     player.x += PLAYER_DISTANCE 
-  if (keys[pygame.K_LEFT] or keys[pygame.K_a]) and player.x - PLAYER_DISTANCE >= 0:
-     player.x -= PLAYER_DISTANCE
-
-
-  draw()
-
-  pygame.display.update()
-  clock.tick(60) #60 fps
-
-
-
-# main.py
-from dungeon import Dungeon
-
-# After generating your graph, rooms, and corridors
+# -------------------
+# Generate dungeon
+# -------------------
+graph, rooms, corridors = generate_level(number_of_nodes=30, seed_used=42)
 dungeon = Dungeon(graph, rooms, corridors)
 
-# Inside your draw() function:
+# -------------------
+# Draw function
+# -------------------
 def draw():
     screen.fill("grey")
     screen.blit(background_image, (0,0))
     dungeon.draw(screen)
     screen.blit(player.image, player)
+
+# -------------------
+# Main loop
+# -------------------
+running = True
+while running:
+    clock.tick(60)
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+            pygame.quit()
+            exit()
+
+    # -------------------
+    # Player movement
+    # -------------------
+    keys = pygame.key.get_pressed()
+    if (keys[pygame.K_UP] or keys[pygame.K_w]) and player.y - PLAYER_DISTANCE >= 0:
+        player.y -= PLAYER_DISTANCE   
+    if (keys[pygame.K_DOWN] or keys[pygame.K_s]) and player.y + player.height - 20 + PLAYER_DISTANCE <= GAME_HEIGHT:
+        player.y += PLAYER_DISTANCE
+    if (keys[pygame.K_RIGHT] or keys[pygame.K_d]) and player.x + PLAYER_DISTANCE + PLAYER_WIDTH <= GAME_WIDTH:
+        player.x += PLAYER_DISTANCE 
+    if (keys[pygame.K_LEFT] or keys[pygame.K_a]) and player.x - PLAYER_DISTANCE >= 0:
+        player.x -= PLAYER_DISTANCE
+
+    draw()
+    pygame.display.update()
