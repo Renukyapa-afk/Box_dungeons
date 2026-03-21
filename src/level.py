@@ -1,176 +1,176 @@
 import networkx as nx
-import matplotlib.pyplot as plt
 import random
 import numpy as np
 import math
 
-graph = nx.Graph()
 
+def generate_level(number_of_nodes=25, seed_used=42):
 
-number_of_nodes = int(input("enter the number of nodes that you want: "))
-seed_used = int(input("what seed do you want: "))
+    graph = nx.Graph()
+    graph.add_nodes_from(range(number_of_nodes))
+    random.seed(seed_used)
 
-graph.add_nodes_from(range(number_of_nodes))
-random.seed(seed_used)
-max_connection_distance = 0.4
-probability = 0.8
+    max_connection_distance = 0.4
+    connection_probability = 0.8
 
+    pos = nx.spring_layout(graph, k=8, iterations=250, seed=seed_used)
 
-pos = nx.spring_layout(graph, k=8, iterations= 250, seed = seed_used)  # spreads nodes out and then k pull them in larger k more spread out
-
-
-for i in range(number_of_nodes):
-    for j in range(i + 1, number_of_nodes):
-        dx = pos[i][0] - pos[j][0]
-        dy = pos[i][1] - pos[j][1]
-        dist = np.sqrt(dx*dx + dy*dy)
-
-        if dist <= max_connection_distance:
-            if random.random() < probability:
-                graph.add_edge(i, j)
-
-for i in range(number_of_nodes):
-    if graph.degree(i) == 0:
-        # find nearest node
-        nearest = min(
-            (j for j in range(number_of_nodes) if j != i),
-            key=lambda j: math.hypot(
-                pos[i][0] - pos[j][0],
-                pos[i][1] - pos[j][1]
-            )
-        )
-        graph.add_edge(i, nearest)
-
-
-components = list(nx.connected_components(graph))
-
-while len(components) > 1:
-    comp_a = components[0]
-    comp_b = components[1]
-
-    # find closest pair of nodes between the two components
-    min_dist = float("inf")
-    best_pair = None
-
-    for u in comp_a:
-        for v in comp_b:
-            dx = pos[u][0] - pos[v][0]
-            dy = pos[u][1] - pos[v][1]
-            dist = math.hypot(dx, dy)
-
-            if dist < min_dist:
-                min_dist = dist
-                best_pair = (u, v)
-
-    # connect the two components
-    graph.add_edge(*best_pair)
-
-    # recompute components
-    components = list(nx.connected_components(graph))
-
-
-radius = 1
-for z in range(200):
-      for i in range(number_of_nodes):
-        for j in range(i+1, number_of_nodes):
+    # Add edges
+    for i in range(number_of_nodes):
+        for j in range(i + 1, number_of_nodes):
             dx = pos[i][0] - pos[j][0]
             dy = pos[i][1] - pos[j][1]
             dist = np.sqrt(dx*dx + dy*dy)
-            if dist < radius and dist != 0:
-                # push nodes apart
-                push = (radius - dist)/2
-                pos[i][0] += dx/dist * push
-                pos[i][1] += dy/dist * push
-                pos[j][0] -= dx/dist * push
-                pos[j][1] -= dy/dist * push
-3
+            if dist <= max_connection_distance and random.random() < connection_probability:
+                graph.add_edge(i, j)
 
-center_x = sum(pos[i][0] for i in graph.nodes()) / number_of_nodes
-center_y = sum(pos[i][1] for i in graph.nodes()) / number_of_nodes
+    # Ensure no isolated nodes
+    for i in range(number_of_nodes):
+        if graph.degree(i) == 0:
+            nearest = min(
+                (j for j in range(number_of_nodes) if j != i),
+                key=lambda j: math.hypot(pos[i][0]-pos[j][0], pos[i][1]-pos[j][1])
+            )
+            graph.add_edge(i, nearest)
 
-spawn_node = min(
-    graph.nodes(),
-    key=lambda i: math.hypot(pos[i][0]-center_x, pos[i][1]-center_y)
-)
-graph.nodes[spawn_node]["type"] = "spawn"
+    # Merge components
+    components = list(nx.connected_components(graph))
+    while len(components) > 1:
+        comp_a = components[0]
+        comp_b = components[1]
+        min_dist = float("inf")
+        best_pair = None
+        for u in comp_a:
+            for v in comp_b:
+                dx = pos[u][0] - pos[v][0]
+                dy = pos[u][1] - pos[v][1]
+                dist = math.hypot(dx, dy)
+                if dist < min_dist:
+                    min_dist = dist
+                    best_pair = (u, v)
+        graph.add_edge(*best_pair)
+        components = list(nx.connected_components(graph))
 
+    # Push apart
+    radius = 1
+    for _ in range(200):
+        for i in range(number_of_nodes):
+            for j in range(i+1, number_of_nodes):
+                dx = pos[i][0] - pos[j][0]
+                dy = pos[i][1] - pos[j][1]
+                dist = np.sqrt(dx*dx + dy*dy)
+                if dist < radius and dist != 0:
+                    push = (radius - dist)/2
+                    pos[i][0] += dx/dist * push
+                    pos[i][1] += dy/dist * push
+                    pos[j][0] -= dx/dist * push
+                    pos[j][1] -= dy/dist * push
 
-dist_from_spawn = dict(nx.shortest_path_length(graph, source=spawn_node))
+    # -------- SPAWN --------
+    center_x = sum(pos[i][0] for i in graph.nodes()) / number_of_nodes
+    center_y = sum(pos[i][1] for i in graph.nodes()) / number_of_nodes
 
+    spawn_node = min(
+        graph.nodes(),
+        key=lambda i: math.hypot(pos[i][0]-center_x, pos[i][1]-center_y)
+    )
 
-for node, d in dist_from_spawn.items():
-    if node == spawn_node:
-        graph.nodes[node]["level"] = 0
-    elif d <= 2:
-        graph.nodes[node]["level"] = 1
-    elif d <= 5:
-        graph.nodes[node]["level"] = 2
-    else:
-        graph.nodes[node]["level"] = 3
+    graph.nodes[spawn_node]["type"] = "spawn"
 
+    # -------- LEVELS --------
+    dist_from_spawn = dict(nx.shortest_path_length(graph, source=spawn_node))
 
-boss_node = max(dist_from_spawn, key=lambda n: dist_from_spawn[n])
-graph.nodes[boss_node]["type"] = "boss"
+    level1_nodes = [n for n, d in dist_from_spawn.items() if 0 < d <= 2]
+    level2_nodes = [n for n, d in dist_from_spawn.items() if 3 <= d <= 5]
 
-colors = []
-for node in graph.nodes():
-    if graph.nodes[node].get("type") == "spawn":
-        colors.append("blue")
-    elif graph.nodes[node].get("type") == "boss":
-        colors.append("red")
-    else:
-        lvl = graph.nodes[node].get("level", 1)
-        colors.append(["lightgreen","yellow","orange","purple"][min(lvl-1,3)])
+    boss_candidate = max(dist_from_spawn, key=lambda n: dist_from_spawn[n])
 
+    # Cluster level 3 near boss
+    desired_level3_count = max(len(level1_nodes), len(level2_nodes))
+    level3_nodes = {boss_candidate}
+    queue = [boss_candidate]
 
+    while len(level3_nodes) < desired_level3_count and queue:
+        current = queue.pop(0)
+        for neighbor in graph.neighbors(current):
+            if neighbor not in level3_nodes and neighbor not in [spawn_node] + level1_nodes + level2_nodes:
+                level3_nodes.add(neighbor)
+                queue.append(neighbor)
+            if len(level3_nodes) >= desired_level3_count:
+                break
 
+    for node in graph.nodes():
+        if node == spawn_node:
+            graph.nodes[node]["level"] = 0
+        elif node in level1_nodes:
+            graph.nodes[node]["level"] = 1
+        elif node in level2_nodes:
+            graph.nodes[node]["level"] = 2
+        elif node in level3_nodes:
+            graph.nodes[node]["level"] = 3
+        else:
+            graph.nodes[node]["level"] = 2
 
+    graph.nodes[boss_candidate]["type"] = "boss"
 
+    # -------- UPGRADERS --------
+    def assign_upgrader(nodes):
+        if not nodes:
+            return None
+        room = random.choice(nodes)
+        graph.nodes[room]["type"] = "upgrader"
+        return room
 
+    assign_upgrader(level1_nodes)
+    assign_upgrader(level2_nodes)
 
+    # Level 3 upgrader before boss
+    path = nx.shortest_path(graph, source=spawn_node, target=boss_candidate)
+    level3_path = [n for n in path if n in level3_nodes and n != boss_candidate]
+    if level3_path:
+        graph.nodes[level3_path[-1]]["type"] = "upgrader"
 
+    # -------- CONVERT TO ROOMS --------
+    room_size = 20
+    rooms = {}
 
+    # Get min/max bounds of layout
+    xs = [pos[i][0] for i in graph.nodes()]
+    ys = [pos[i][1] for i in graph.nodes()]
 
-nx.draw(graph, pos, with_labels=True, node_size=1600, node_color= "lightgreen")
-plt.show()
+    min_x, max_x = min(xs), max(xs)
+    min_y, max_y = min(ys), max(ys)
 
+    # Screen size (match main.py)
+    SCREEN_WIDTH = 400
+    SCREEN_HEIGHT = 300
+    PADDING = 40
 
+    for node, (x, y) in pos.items():
 
+        # Normalize to 0–1
+        norm_x = (x - min_x) / (max_x - min_x)
+        norm_y = (y - min_y) / (max_y - min_y)
 
+        # Scale to screen size
+        screen_x = PADDING + norm_x * (SCREEN_WIDTH - 2 * PADDING)
+        screen_y = PADDING + norm_y * (SCREEN_HEIGHT - 2 * PADDING)
 
+        rooms[node] = {
+            "x": screen_x,
+            "y": screen_y,
+            "width": room_size,
+            "height": room_size,
+            "type": graph.nodes[node].get("type", "normal"),
+            "level": graph.nodes[node].get("level", 1)
+        }
+    corridors = []
+    for u, v in graph.edges():
+        room1 = rooms[u]
+        room2 = rooms[v]
+        corridors.append({
+            "from": (room1["x"] + room_size/2, room1["y"] + room_size/2),
+            "to": (room2["x"] + room_size/2, room2["y"] + room_size/2)
+        })
 
-
-
-#for i in range(number_of_nodes - 1):
-#    graph.add_edge(nodes[i], nodes[i+1])
-
-
-#for i in range(number_of_nodes):
-#    for j in range(i+1, number_of_nodes):
-#        if random.random() < probability:
-#            graph.add_edge(i, j)
-
-#graph = nx.random_labeled_tree(number_of_nodes, seed=seed_used)  # always planar
-
-
-
-
-
-
-
-#graph.add_nodes_from([1,2,3,4,5,6,7,8])
-#graph.add_edges_from([(1,2), (2,3), (3,4), (4,5), (5,6), (2,7), (2,8)])
-
-#print('Number of nodes:', graph.number_of_nodes())
-#print('Number of edges:', graph.number_of_edges())
-#print('List of nodes:', list(graph.nodes()))
-#print('List of edges:', list(graph.edges()))
-
-#root_node = 1
-#edges_bfs = nx.bfs_edges(graph, root_node)
-#nodes_bfs = [root_node] + [v for u, v in edges_bfs]
-#print('Nodes in BFS:', nodes_bfs)
-
-#nx.draw(graph, with_labels=True)
-#plt.show()
-
+    return graph, rooms, corridors
