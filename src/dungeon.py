@@ -4,6 +4,13 @@ import math
 import random
 import matplotlib.pyplot as plt
 
+# ----------------------------
+# SEED INPUT (NEW)
+# ----------------------------
+seed_input = input("Enter seed (leave blank for random): ")
+
+if seed_input.strip() != "":
+    random.seed(int(seed_input))
 
 # ----------------------------
 # GRAPH
@@ -183,14 +190,8 @@ for n, r in rooms.items():
     ax.text(r["x"], r["y"], str(n), ha="center", va="center", fontsize=7)
 
 ax.set_aspect("equal")
-plt.title("Planar Dungeon (No Crossings, No Overlaps, Colored Upgrades)")
+plt.title(f"Planar Dungeon | Seed: {seed_input if seed_input else 'Random'}")
 plt.show()
-
-
-
-
-
-
 
 
 
