@@ -1,178 +1,154 @@
 import networkx as nx
 import random
-import numpy as np
 import math
-from scipy.spatial import Delaunay
 
 
-def generate_level(number_of_nodes=25, seed_used=111121420):
+def generate_level(number_of_nodes=30, seed_used=None):
 
-    graph = nx.Graph()
-    graph.add_nodes_from(range(number_of_nodes))
+    # ----------------------------
+    # SEED
+    # ----------------------------
+    if seed_used is not None:
+        random.seed(seed_used)
 
-    random.seed(seed_used)
-    np.random.seed(seed_used)
+    # ----------------------------
+    # GRAPH
+    # ----------------------------
+    G = nx.random_labeled_tree(number_of_nodes)
 
-    # ---------- RANDOM POSITIONS ----------
-    pos = {i: np.random.rand(2) for i in graph.nodes()}
+    # ----------------------------
+    # SPAWN
+    # ----------------------------
+    spawn = random.choice(list(G.nodes))
+    T = nx.bfs_tree(G, spawn)
 
-    # ---------- DELAUNAY TRIANGULATION ----------
-    points = np.array([pos[i] for i in graph.nodes()])
-    tri = Delaunay(points)
+    # ----------------------------
+    # TREE LAYOUT (NO CROSSINGS)
+    # ----------------------------
+    pos = {}
+    x_counter = 0
 
-    candidate_edges = set()
-    for simplex in tri.simplices:
-        a, b, c = simplex
-        candidate_edges.add(tuple(sorted((a, b))))
-        candidate_edges.add(tuple(sorted((b, c))))
-        candidate_edges.add(tuple(sorted((c, a))))
+    def layout(node, depth=0):
+        nonlocal x_counter
+        children = list(T.successors(node))
 
-    # ---------- BUILD SPARSE GRAPH ----------
-    temp_graph = nx.Graph()
-    temp_graph.add_nodes_from(graph.nodes())
-    temp_graph.add_edges_from(candidate_edges)
-
-    mst = nx.minimum_spanning_tree(temp_graph)
-    graph.add_edges_from(mst.edges())
-
-    # Optional: Add a few extra edges for loops
-    extra_edges = int(number_of_nodes * 0.1)
-    for edge in candidate_edges:
-        if extra_edges <= 0:
-            break
-        if not graph.has_edge(*edge) and random.random() < 0.15:
-            graph.add_edge(*edge)
-            extra_edges -= 1
-
-    # ---------- SPRING LAYOUT ----------
-    pos = nx.spring_layout(graph, seed=seed_used, k=1.5, iterations=250)
-
-    # ---------- SPAWN NODE ----------
-    center_x = sum(pos[i][0] for i in graph.nodes()) / number_of_nodes
-    center_y = sum(pos[i][1] for i in graph.nodes()) / number_of_nodes
-
-    spawn_node = min(
-        graph.nodes(),
-        key=lambda i: math.hypot(pos[i][0] - center_x, pos[i][1] - center_y)
-    )
-
-    graph.nodes[spawn_node]["type"] = "spawn"
-
-    # ---------- LEVEL ASSIGNMENT ----------
-    dist_from_spawn = dict(nx.shortest_path_length(graph, source=spawn_node))
-    max_dist = max(dist_from_spawn.values())
-
-    for node, d in dist_from_spawn.items():
-        if node == spawn_node:
-            graph.nodes[node]["level"] = 0
-        elif d <= max_dist * 0.33:
-            graph.nodes[node]["level"] = 1
-        elif d <= max_dist * 0.66:
-            graph.nodes[node]["level"] = 2
+        if not children:
+            pos[node] = (x_counter, -depth)
+            x_counter += 1
         else:
-            graph.nodes[node]["level"] = 3
+            xs = []
+            for c in children:
+                layout(c, depth + 1)
+                xs.append(pos[c][0])
+            pos[node] = (sum(xs) / len(xs), -depth)
 
-    level1_nodes = [n for n in graph.nodes() if graph.nodes[n]["level"] == 1]
-    level2_nodes = [n for n in graph.nodes() if graph.nodes[n]["level"] == 2]
-    level3_nodes = [n for n in graph.nodes() if graph.nodes[n]["level"] == 3]
+    layout(spawn)
 
-    # ---------- BOSS NODE ----------
-    boss_candidate = max(dist_from_spawn, key=lambda n: dist_from_spawn[n])
-    graph.nodes[boss_candidate]["type"] = "boss"
+    for n in pos:
+        x, y = pos[n]
+        pos[n] = (x * 4, y * 6)
 
-    # ---------- UPGRADERS ----------
-    def assign_upgrader(nodes):
-        valid = [n for n in nodes if graph.nodes[n].get("type") not in ["spawn", "boss"]]
-        if not valid:
-            return None
-        room = random.choice(valid)
-        graph.nodes[room]["type"] = "upgrader"
-        return room
-
-    assign_upgrader(level1_nodes)
-    assign_upgrader(level2_nodes)
-
-    path = nx.shortest_path(graph, source=spawn_node, target=boss_candidate)
-    level3_path = [n for n in path if n in level3_nodes and n != boss_candidate]
-
-    if level3_path:
-        graph.nodes[level3_path[-1]]["type"] = "upgrader"
-
-    # ---------- CLUSTERING PHYSICS ----------
-    radius = 1
-    cluster_strength = 0.01
-    repel_strength = 0.02
-
-    for _ in range(200):
-        for i in range(number_of_nodes):
-            for j in range(i + 1, number_of_nodes):
-
-                dx = pos[i][0] - pos[j][0]
-                dy = pos[i][1] - pos[j][1]
-                dist = np.sqrt(dx * dx + dy * dy)
-
-                if dist == 0:
-                    continue
-
-                type_i = graph.nodes[i].get("type", "normal")
-                type_j = graph.nodes[j].get("type", "normal")
-
-                if dist < radius:
-                    push = (radius - dist) / 2
-                    pos[i][0] += dx / dist * push
-                    pos[i][1] += dy / dist * push
-                    pos[j][0] -= dx / dist * push
-                    pos[j][1] -= dy / dist * push
-
-                if type_i == type_j:
-                    pos[i][0] -= dx * cluster_strength
-                    pos[i][1] -= dy * cluster_strength
-                    pos[j][0] += dx * cluster_strength
-                    pos[j][1] += dy * cluster_strength
-                else:
-                    pos[i][0] += dx * repel_strength * 0.1
-                    pos[i][1] += dy * repel_strength * 0.1
-                    pos[j][0] -= dx * repel_strength * 0.1
-                    pos[j][1] -= dy * repel_strength * 0.1
-
-    # ---------- CONVERT TO ROOMS ----------
-    room_size = 20
+    # ----------------------------
+    # ROOM DATA
+    # ----------------------------
     rooms = {}
-
-    xs = [pos[i][0] for i in graph.nodes()]
-    ys = [pos[i][1] for i in graph.nodes()]
-
-    min_x, max_x = min(xs), max(xs)
-    min_y, max_y = min(ys), max(ys)
-
-    SCREEN_WIDTH = 400
-    SCREEN_HEIGHT = 300
-    PADDING = 40
-
-    for node, (x, y) in pos.items():
-        norm_x = (x - min_x) / (max_x - min_x)
-        norm_y = (y - min_y) / (max_y - min_y)
-
-        screen_x = PADDING + norm_x * (SCREEN_WIDTH - 2 * PADDING)
-        screen_y = PADDING + norm_y * (SCREEN_HEIGHT - 2 * PADDING)
-
-        rooms[node] = {
-            "x": screen_x,
-            "y": screen_y,
-            "width": room_size,
-            "height": room_size,
-            "type": graph.nodes[node].get("type", "normal"),
-            "level": graph.nodes[node].get("level", 1)
+    for n in G.nodes:
+        rooms[n] = {
+            "x": pos[n][0],
+            "y": pos[n][1],
+            "w": random.uniform(2, 5),
+            "h": random.uniform(2, 5),
+            "type": "normal",
+            "difficulty": 1
         }
 
-    # ---------- CORRIDORS ----------
-    corridors = []
-    for u, v in graph.edges():
-        room1 = rooms[u]
-        room2 = rooms[v]
+    # ----------------------------
+    # DISTANCE / LEVELS
+    # ----------------------------
+    dist = nx.single_source_shortest_path_length(G, spawn)
+    max_dist = max(dist.values())
 
+    levels = {1: [], 2: [], 3: []}
+
+    for n, d in dist.items():
+        if d < max_dist / 3:
+            lvl = 1
+        elif d < 2 * max_dist / 3:
+            lvl = 2
+        else:
+            lvl = 3
+
+        rooms[n]["difficulty"] = lvl
+        levels[lvl].append(n)
+
+    rooms[spawn]["type"] = "spawn"
+
+    # ----------------------------
+    # BOSS
+    # ----------------------------
+    leaves = [n for n in G.nodes if G.degree[n] == 1 and n != spawn]
+    boss = max(leaves, key=lambda n: dist[n])
+    rooms[boss]["type"] = "boss"
+
+    # ----------------------------
+    # UPGRADES
+    # ----------------------------
+    def farthest(nodes):
+        return max(nodes, key=lambda n: dist[n])
+
+    u1 = farthest(levels[1]) if levels[1] else None
+    u2 = farthest(levels[2]) if levels[2] else None
+    lvl3 = [n for n in levels[3] if n != boss]
+    u3 = farthest(lvl3) if lvl3 else None
+
+    if u1: rooms[u1]["type"] = "upgrade_1"
+    if u2: rooms[u2]["type"] = "upgrade_2"
+    if u3: rooms[u3]["type"] = "upgrade_3"
+
+    # ----------------------------
+    # RECTANGLE OVERLAP RESOLUTION
+    # ----------------------------
+    def resolve_overlaps(iterations=200):
+        for _ in range(iterations):
+            moved = False
+
+            for i in G.nodes:
+                for j in G.nodes:
+                    if i >= j:
+                        continue
+
+                    dx = rooms[j]["x"] - rooms[i]["x"]
+                    dy = rooms[j]["y"] - rooms[i]["y"]
+
+                    overlap_x = (rooms[i]["w"] + rooms[j]["w"]) / 2 - abs(dx)
+                    overlap_y = (rooms[i]["h"] + rooms[j]["h"]) / 2 - abs(dy)
+
+                    if overlap_x > 0 and overlap_y > 0:
+                        moved = True
+
+                        if overlap_x < overlap_y:
+                            shift = overlap_x / 2 + 0.1
+                            rooms[i]["x"] -= math.copysign(shift, dx)
+                            rooms[j]["x"] += math.copysign(shift, dx)
+                        else:
+                            shift = overlap_y / 2 + 0.1
+                            rooms[i]["y"] -= math.copysign(shift, dy)
+                            rooms[j]["y"] += math.copysign(shift, dy)
+
+            if not moved:
+                break
+
+    resolve_overlaps()
+
+    # ----------------------------
+    # CORRIDORS
+    # ----------------------------
+    corridors = []
+    for u, v in G.edges:
         corridors.append({
-            "from": (room1["x"] + room_size / 2, room1["y"] + room_size / 2),
-            "to": (room2["x"] + room_size / 2, room2["y"] + room_size / 2)
+            "from": (rooms[u]["x"], rooms[u]["y"]),
+            "to":   (rooms[v]["x"], rooms[v]["y"])
         })
- return graph, rooms, corridors
+
+    return G, rooms, corridors
+
